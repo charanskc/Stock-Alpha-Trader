@@ -3,20 +3,38 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: AI Trading Bot API for NSE stocks via Zerodha
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: market
+    description: Market status and info
+  - name: portfolio
+    description: Portfolio and positions
+  - name: trades
+    description: Trade history
+  - name: trading
+    description: Trading engine control
+  - name: zerodha
+    description: Zerodha broker connection
+  - name: capital
+    description: Capital management
+  - name: performance
+    description: Performance metrics
+  - name: watchlist
+    description: Stock watchlist
+  - name: ailog
+    description: AI decision log
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +42,290 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /market/status:
+    get:
+      operationId: getMarketStatus
+      tags: [market]
+      summary: Get NSE market status
+      responses:
+        "200":
+          description: Market status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketStatus"
+
+  /portfolio:
+    get:
+      operationId: getPortfolio
+      tags: [portfolio]
+      summary: Get current portfolio overview
+      responses:
+        "200":
+          description: Portfolio overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Portfolio"
+
+  /positions:
+    get:
+      operationId: getPositions
+      tags: [portfolio]
+      summary: Get open positions
+      responses:
+        "200":
+          description: List of open positions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Position"
+
+  /trades:
+    get:
+      operationId: listTrades
+      tags: [trades]
+      summary: Get trade history
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 50
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            default: 0
+        - in: query
+          name: date
+          schema:
+            type: string
+            description: Filter by date (YYYY-MM-DD)
+      responses:
+        "200":
+          description: List of trades
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradeList"
+
+  /trades/{id}:
+    get:
+      operationId: getTrade
+      tags: [trades]
+      summary: Get a single trade with full AI reasoning
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Trade detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Trade"
+        "404":
+          description: Not found
+
+  /ai-log:
+    get:
+      operationId: getAiLog
+      tags: [ailog]
+      summary: Get AI decision log
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 100
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: AI log entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AiLogEntry"
+
+  /trading/status:
+    get:
+      operationId: getTradingStatus
+      tags: [trading]
+      summary: Get trading engine status
+      responses:
+        "200":
+          description: Trading status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradingStatus"
+
+  /trading/start:
+    post:
+      operationId: startTrading
+      tags: [trading]
+      summary: Start automated trading session
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TradingStartInput"
+      responses:
+        "200":
+          description: Trading started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradingStatus"
+        "400":
+          description: Bad request (e.g. already running, not connected)
+
+  /trading/stop:
+    post:
+      operationId: stopTrading
+      tags: [trading]
+      summary: Stop automated trading session
+      responses:
+        "200":
+          description: Trading stopped
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradingStatus"
+
+  /zerodha/login-url:
+    get:
+      operationId: getZerodhaLoginUrl
+      tags: [zerodha]
+      summary: Get Zerodha Kite OAuth login URL
+      responses:
+        "200":
+          description: Login URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginUrl"
+
+  /zerodha/connect:
+    post:
+      operationId: connectZerodha
+      tags: [zerodha]
+      summary: Connect to Zerodha using request token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ZerodhaConnectInput"
+      responses:
+        "200":
+          description: Connected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ZerodhaStatus"
+        "400":
+          description: Invalid token
+
+  /zerodha/status:
+    get:
+      operationId: getZerodhaStatus
+      tags: [zerodha]
+      summary: Get Zerodha connection status
+      responses:
+        "200":
+          description: Connection status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ZerodhaStatus"
+
+  /zerodha/disconnect:
+    post:
+      operationId: disconnectZerodha
+      tags: [zerodha]
+      summary: Disconnect from Zerodha
+      responses:
+        "200":
+          description: Disconnected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ZerodhaStatus"
+
+  /capital:
+    get:
+      operationId: getCapital
+      tags: [capital]
+      summary: Get capital settings
+      responses:
+        "200":
+          description: Capital info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Capital"
+
+    post:
+      operationId: updateCapital
+      tags: [capital]
+      summary: Set capital amount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CapitalInput"
+      responses:
+        "200":
+          description: Updated capital
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Capital"
+
+  /performance:
+    get:
+      operationId: getPerformance
+      tags: [performance]
+      summary: Get trading performance metrics
+      responses:
+        "200":
+          description: Performance data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Performance"
+
+  /watchlist:
+    get:
+      operationId: getWatchlist
+      tags: [watchlist]
+      summary: Get NSE watchlist with live quotes
+      responses:
+        "200":
+          description: Watchlist
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WatchlistItem"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +336,338 @@ components:
       required:
         - status
 
+    MarketStatus:
+      type: object
+      properties:
+        isOpen:
+          type: boolean
+        currentTime:
+          type: string
+        openTime:
+          type: string
+        closeTime:
+          type: string
+        exchange:
+          type: string
+        nextOpenTime:
+          type: ["string", "null"]
+        message:
+          type: string
+      required:
+        - isOpen
+        - currentTime
+        - openTime
+        - closeTime
+        - exchange
+        - message
+
+    Portfolio:
+      type: object
+      properties:
+        initialCapital:
+          type: number
+        currentValue:
+          type: number
+        availableCash:
+          type: number
+        investedValue:
+          type: number
+        totalPnl:
+          type: number
+        totalPnlPercent:
+          type: number
+        todayPnl:
+          type: number
+        positionCount:
+          type: integer
+      required:
+        - initialCapital
+        - currentValue
+        - availableCash
+        - investedValue
+        - totalPnl
+        - totalPnlPercent
+        - todayPnl
+        - positionCount
+
+    Position:
+      type: object
+      properties:
+        symbol:
+          type: string
+        tradingSymbol:
+          type: string
+        quantity:
+          type: integer
+        avgPrice:
+          type: number
+        currentPrice:
+          type: number
+        pnl:
+          type: number
+        pnlPercent:
+          type: number
+        value:
+          type: number
+        dayChange:
+          type: number
+        dayChangePercent:
+          type: number
+      required:
+        - symbol
+        - tradingSymbol
+        - quantity
+        - avgPrice
+        - currentPrice
+        - pnl
+        - pnlPercent
+        - value
+        - dayChange
+        - dayChangePercent
+
+    Trade:
+      type: object
+      properties:
+        id:
+          type: integer
+        symbol:
+          type: string
+        action:
+          type: string
+          enum: [buy, sell]
+        quantity:
+          type: integer
+        price:
+          type: number
+        value:
+          type: number
+        aiReasoning:
+          type: string
+        confidence:
+          type: number
+        status:
+          type: string
+          enum: [pending, executed, failed, cancelled]
+        pnl:
+          type: ["number", "null"]
+        orderId:
+          type: ["string", "null"]
+        executedAt:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+      required:
+        - id
+        - symbol
+        - action
+        - quantity
+        - price
+        - value
+        - aiReasoning
+        - confidence
+        - status
+        - createdAt
+
+    TradeList:
+      type: object
+      properties:
+        trades:
+          type: array
+          items:
+            $ref: "#/components/schemas/Trade"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+      required:
+        - trades
+        - total
+        - limit
+        - offset
+
+    AiLogEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        eventType:
+          type: string
+          enum: [market_scan, trade_decision, trade_review, session_start, session_end, error, learning]
+        symbol:
+          type: ["string", "null"]
+        analysis:
+          type: string
+        decision:
+          type: ["string", "null"]
+        confidence:
+          type: ["number", "null"]
+        outcome:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+      required:
+        - id
+        - eventType
+        - analysis
+        - createdAt
+
+    TradingStatus:
+      type: object
+      properties:
+        isRunning:
+          type: boolean
+        sessionStartedAt:
+          type: ["string", "null"]
+        tradesCount:
+          type: integer
+        todayPnl:
+          type: number
+        status:
+          type: string
+          enum: [idle, running, paused, stopped]
+        lastAction:
+          type: ["string", "null"]
+        nextScanIn:
+          type: ["integer", "null"]
+      required:
+        - isRunning
+        - tradesCount
+        - todayPnl
+        - status
+
+    ZerodhaStatus:
+      type: object
+      properties:
+        isConnected:
+          type: boolean
+        userId:
+          type: ["string", "null"]
+        userName:
+          type: ["string", "null"]
+        expiresAt:
+          type: ["string", "null"]
+        apiConfigured:
+          type: boolean
+      required:
+        - isConnected
+        - apiConfigured
+
+    Capital:
+      type: object
+      properties:
+        initialAmount:
+          type: number
+        currentAmount:
+          type: number
+        currency:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - initialAmount
+        - currentAmount
+        - currency
+        - updatedAt
+
+    Performance:
+      type: object
+      properties:
+        todayPnl:
+          type: number
+        todayPnlPercent:
+          type: number
+        totalPnl:
+          type: number
+        totalPnlPercent:
+          type: number
+        winRate:
+          type: number
+        totalTrades:
+          type: integer
+        winningTrades:
+          type: integer
+        losingTrades:
+          type: integer
+        bestTrade:
+          type: ["number", "null"]
+        worstTrade:
+          type: ["number", "null"]
+        avgTradeReturn:
+          type: number
+        sessionCount:
+          type: integer
+      required:
+        - todayPnl
+        - todayPnlPercent
+        - totalPnl
+        - totalPnlPercent
+        - winRate
+        - totalTrades
+        - winningTrades
+        - losingTrades
+        - avgTradeReturn
+        - sessionCount
+
+    WatchlistItem:
+      type: object
+      properties:
+        symbol:
+          type: string
+        name:
+          type: string
+        currentPrice:
+          type: number
+        change:
+          type: number
+        changePercent:
+          type: number
+        volume:
+          type: integer
+        high:
+          type: number
+        low:
+          type: number
+        open:
+          type: number
+      required:
+        - symbol
+        - name
+        - currentPrice
+        - change
+        - changePercent
+        - volume
+        - high
+        - low
+        - open
+
+    LoginUrl:
+      type: object
+      properties:
+        url:
+          type: string
+      required:
+        - url
+
+    ZerodhaConnectInput:
+      type: object
+      properties:
+        requestToken:
+          type: string
+      required:
+        - requestToken
+
+    CapitalInput:
+      type: object
+      properties:
+        amount:
+          type: number
+      required:
+        - amount
+
+    TradingStartInput:
+      type: object
+      properties:
+        capitalAmount:
+          type: number
