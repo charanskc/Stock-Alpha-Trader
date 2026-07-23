@@ -196,6 +196,40 @@ export async function placeOrder(params: {
   return data.order_id;
 }
 
+export interface KiteOrderStatus {
+  status: string;          // COMPLETE | REJECTED | CANCELLED | OPEN | TRIGGER PENDING
+  filledQuantity: number;
+  pendingQuantity: number;
+  averagePrice: number;
+}
+
+/**
+ * Check fill status of a placed order.
+ * Returns null if the order cannot be found or the API call fails.
+ * Use after a short delay (2–3 s) to allow the exchange to process.
+ */
+export async function getOrderStatus(orderId: string): Promise<KiteOrderStatus | null> {
+  try {
+    const orders = await kiteRequest("GET", "/orders") as Array<{
+      order_id: string;
+      status: string;
+      filled_quantity: number;
+      pending_quantity: number;
+      average_price: number;
+    }>;
+    const order = Array.isArray(orders) ? orders.find((o) => o.order_id === orderId) : null;
+    if (!order) return null;
+    return {
+      status: order.status,
+      filledQuantity: order.filled_quantity,
+      pendingQuantity: order.pending_quantity,
+      averagePrice: order.average_price,
+    };
+  } catch {
+    return null; // non-fatal — caller logs and continues
+  }
+}
+
 // NSE large-cap watchlist symbols for AI analysis
 export const NSE_WATCHLIST = [
   { symbol: "RELIANCE", name: "Reliance Industries" },

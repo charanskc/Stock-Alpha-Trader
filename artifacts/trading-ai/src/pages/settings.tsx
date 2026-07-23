@@ -81,6 +81,7 @@ export default function Settings() {
     maxPositionPercent: 20,
     maxConcurrentPositions: 3,
     minConfidence: 0.65,
+    maxTradesPerDay: 10,
   });
 
   useEffect(() => {
@@ -402,6 +403,12 @@ export default function Settings() {
                 "MIN AI CONFIDENCE (0–1)",
                 "Trades below this confidence score are skipped entirely.",
                 0.5, 0.99, 0.05
+              )}
+              {riskField(
+                "maxTradesPerDay",
+                "MAX TRADES PER DAY",
+                "Engine stops placing new orders once this many trades are executed today.",
+                1, 50, 1
               )}
             </div>
 

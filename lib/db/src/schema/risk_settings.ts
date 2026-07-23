@@ -14,6 +14,8 @@ export const riskSettingsTable = pgTable("risk_settings", {
   maxConcurrentPositions: numeric("max_concurrent_positions", { precision: 3, scale: 0 }).notNull().default("3"),
   // Minimum AI confidence score (0–1) required to execute a trade
   minConfidence: numeric("min_confidence", { precision: 3, scale: 2 }).notNull().default("0.65"),
+  // Maximum number of trades (buy or sell) the engine may execute in a single trading day
+  maxTradesPerDay: numeric("max_trades_per_day", { precision: 3, scale: 0 }).notNull().default("10"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });
 

@@ -23,7 +23,7 @@ router.get("/risk-settings", async (_req, res): Promise<void> => {
 });
 
 router.put("/risk-settings", async (req, res): Promise<void> => {
-  const { stopLossPercent, maxDailyLossPercent, maxPositionPercent, maxConcurrentPositions, minConfidence } = req.body;
+  const { stopLossPercent, maxDailyLossPercent, maxPositionPercent, maxConcurrentPositions, minConfidence, maxTradesPerDay } = req.body;
 
   const updates: Record<string, string> = {};
   if (stopLossPercent !== undefined) updates.stopLossPercent = String(stopLossPercent);
@@ -31,6 +31,7 @@ router.put("/risk-settings", async (req, res): Promise<void> => {
   if (maxPositionPercent !== undefined) updates.maxPositionPercent = String(maxPositionPercent);
   if (maxConcurrentPositions !== undefined) updates.maxConcurrentPositions = String(maxConcurrentPositions);
   if (minConfidence !== undefined) updates.minConfidence = String(minConfidence);
+  if (maxTradesPerDay !== undefined) updates.maxTradesPerDay = String(maxTradesPerDay);
 
   const existing = await getOrCreateDefaults();
   const [updated] = await db
