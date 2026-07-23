@@ -172,15 +172,40 @@ export default function Settings() {
                 <div className="space-y-4">
                   <div className="bg-primary/10 border border-primary/20 p-3 rounded text-xs text-primary flex items-start gap-2">
                     <Info size={16} className="shrink-0 mt-0.5" />
-                    <p>Click login, authenticate with Zerodha, copy the `request_token` from the URL it redirects you to, and paste it below.</p>
+                    <div className="space-y-1">
+                      <p>Click login to open Zerodha in a new tab. After logging in, Zerodha will redirect you back — copy the <code className="bg-black/30 px-1 rounded">request_token</code> from the redirect URL and paste it below.</p>
+                      <p className="text-yellow-400/80">⚠ If the button doesn't open a new tab, copy the URL below and paste it into a new browser tab manually.</p>
+                    </div>
                   </div>
                   
                   {loginUrl?.url && (
-                    <Button asChild variant="outline" className="w-full border-primary/50 text-primary hover:bg-primary/10">
-                      <a href={loginUrl.url} target="_blank" rel="noreferrer">
+                    <div className="space-y-2">
+                      <Button
+                        variant="outline"
+                        className="w-full border-primary/50 text-primary hover:bg-primary/10"
+                        onClick={() => window.open(loginUrl.url, '_blank', 'noopener,noreferrer')}
+                      >
                         Open Zerodha Login <ArrowUpRight className="ml-2 h-4 w-4" />
-                      </a>
-                    </Button>
+                      </Button>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          readOnly
+                          value={loginUrl.url}
+                          className="font-mono text-xs bg-black/30 text-muted-foreground border-border/30"
+                        />
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="shrink-0 text-xs"
+                          onClick={() => {
+                            navigator.clipboard.writeText(loginUrl.url);
+                            toast({ title: "Copied", description: "Login URL copied to clipboard" });
+                          }}
+                        >
+                          Copy
+                        </Button>
+                      </div>
+                    </div>
                   )}
 
                   <div className="space-y-2">
