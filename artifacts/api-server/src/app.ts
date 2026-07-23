@@ -3,6 +3,7 @@ import cors from "cors";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
+import { startMISReconciliationWatcher } from "./lib/mis-reconciliation";
 
 const app: Express = express();
 
@@ -30,5 +31,9 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 app.use("/api", router);
+
+// Start MIS reconciliation watcher at server boot — independent of trading engine.
+// Guarantees all open MIS positions are force-exited at 15:20 IST every trading day.
+startMISReconciliationWatcher();
 
 export default app;
