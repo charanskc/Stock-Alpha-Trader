@@ -75,7 +75,7 @@ async function logAiEvent(
 }
 
 async function hasRecentDBOrder(symbol: string, action: string): Promise<boolean> {
-  const since = new Date(Date.now() - 6 * 60 * 1000);
+  const since = new Date(Date.now() - 4 * 60 * 1000);
   const recent = await db.select().from(tradesTable)
     .where(and(
       eq(tradesTable.symbol, symbol),
@@ -131,7 +131,7 @@ export async function startEngine(capitalAmount?: number): Promise<void> {
 
   await runScanCycle();
 
-  const SCAN_INTERVAL_MS = 5 * 60 * 1000;
+  const SCAN_INTERVAL_MS = 3 * 60 * 1000;
   state.scanInterval = setInterval(async () => {
     if (!isMarketOpen()) { await stopEngine("Market closed"); return; }
     await runScanCycle();
