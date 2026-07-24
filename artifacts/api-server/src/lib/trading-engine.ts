@@ -522,8 +522,9 @@ Respond ONLY with valid JSON (no quantity field — server calculates it):
             currentScanOrderedSymbols.delete(dedupeKey); // allow retry next scan
           }
           // OPEN or TRIGGER_PENDING = still in market, leave as pending_fill
+          const rejectionNote = fillResult.statusMessage ? ` | Reason: ${fillResult.statusMessage}` : "";
           await logAiEvent("trade_decision", decision.symbol,
-            `Fill check: order ${orderId} status=${fillResult.status}, filled=${fillResult.filledQuantity}/${quantity}`,
+            `Fill check: order ${orderId} status=${fillResult.status}, filled=${fillResult.filledQuantity}/${quantity}${rejectionNote}`,
             null, decision.confidence,
             fillResult.status === "COMPLETE" ? "executed" : fillResult.status.toLowerCase());
         }

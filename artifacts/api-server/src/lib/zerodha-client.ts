@@ -201,6 +201,7 @@ export interface KiteOrderStatus {
   filledQuantity: number;
   pendingQuantity: number;
   averagePrice: number;
+  statusMessage: string;   // Zerodha's rejection reason or status detail
 }
 
 /**
@@ -213,6 +214,7 @@ export async function getOrderStatus(orderId: string): Promise<KiteOrderStatus |
     const orders = await kiteRequest("GET", "/orders") as Array<{
       order_id: string;
       status: string;
+      status_message: string;
       filled_quantity: number;
       pending_quantity: number;
       average_price: number;
@@ -224,6 +226,7 @@ export async function getOrderStatus(orderId: string): Promise<KiteOrderStatus |
       filledQuantity: order.filled_quantity,
       pendingQuantity: order.pending_quantity,
       averagePrice: order.average_price,
+      statusMessage: order.status_message ?? "",
     };
   } catch {
     return null; // non-fatal — caller logs and continues
