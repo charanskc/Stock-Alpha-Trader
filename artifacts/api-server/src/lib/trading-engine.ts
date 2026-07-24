@@ -77,9 +77,14 @@ async function logAiEvent(
 async function hasRecentDBOrder(symbol: string, action: string): Promise<boolean> {
   const since = new Date(Date.now() - 6 * 60 * 1000);
   const recent = await db.select().from(tradesTable)
-    .where(and(eq(tradesTable.symbol, symbol), eq(tradesTable.action, action.toLowerCase()), gte(tradesTable.createdAt, since)))
-    .limit(1);
-  return recent.length > 0;
+    .where(and(
+      eq(tradesTable.symbol, symbol),
+      eq(tradesTable.action, action.toLowerCase()),
+      gte(tradesTable.createdAt, since),
+    ))
+    .limit(10);
+  // Only block if a non-failed order exists — failed orders should be retried
+  return recent.some((t) => t.status !== "failed");
 }
 
 // ─── Kill Switch ──────────────────────────────────────────────────────────────
