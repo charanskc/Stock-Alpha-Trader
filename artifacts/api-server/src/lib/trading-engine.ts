@@ -179,12 +179,16 @@ async function runScanCycle() {
 
     const capital         = parseFloat(capitalRows[0]?.currentAmount ?? "10000");
     const stopLossPct     = parseFloat(riskSettings.stopLossPercent);
+    const takeProfitPct   = parseFloat(riskSettings.takeProfitPercent ?? "1.50");
     const maxDailyLossPct = parseFloat(riskSettings.maxDailyLossPercent);
-    const maxPosPct       = parseFloat(riskSettings.maxPositionPercent);
     const maxConcurrent   = parseInt(riskSettings.maxConcurrentPositions);
     const minConfidence   = parseFloat(riskSettings.minConfidence);
     const maxTradesPerDay = parseInt(riskSettings.maxTradesPerDay ?? "10");
-    const maxLossPerTrade = calcMaxLossPerTrade(capital, maxPosPct, stopLossPct);
+
+    // Capital chunking: divide capital equally across max concurrent positions
+    // e.g. ₹5000 / 3 slots = ₹1667 per trade — never risks more than total capital
+    const chunkBudget     = Math.floor(capital / maxConcurrent);
+    const maxLossPerTrade = parseFloat(((chunkBudget * stopLossPct) / 100).toFixed(2));
 
     // ── Max trades per day ─────────────────────────────────────────────────
     if (state.tradesCount >= maxTradesPerDay) {
@@ -223,24 +227,32 @@ async function runScanCycle() {
       return;
     }
 
-    // ── Stop-loss: auto-exit losing positions ──────────────────────────────
+    // ── Stop-loss & take-profit: auto-exit positions ───────────────────────
     for (const pos of openPositions) {
       const entryValue = pos.average_price * pos.quantity;
       const pnlPct = entryValue > 0 ? (pos.pnl / entryValue) * 100 : 0;
-      if (pnlPct >= -stopLossPct) continue;
+
+      const isStopLoss   = pnlPct <= -stopLossPct;
+      const isTakeProfit = pnlPct >= takeProfitPct;
+      if (!isStopLoss && !isTakeProfit) continue;
 
       const dedupeKey = `SELL:${pos.tradingsymbol}`;
       if (currentScanOrderedSymbols.has(dedupeKey) || await hasRecentDBOrder(pos.tradingsymbol, "sell")) {
         await logAiEvent("idempotency", pos.tradingsymbol,
-          `Stop-loss SELL for ${pos.tradingsymbol} already placed this cycle — skipped duplicate.`, null, null, "skipped");
+          `Auto SELL for ${pos.tradingsymbol} already placed this cycle — skipped duplicate.`, null, null, "skipped");
         continue;
       }
 
-      const msg = `🔴 STOP-LOSS: ${pos.tradingsymbol} down ${pnlPct.toFixed(2)}% (limit -${stopLossPct}%). Auto-selling ${pos.quantity} shares.`;
-      await logAiEvent("stop_loss", pos.tradingsymbol, msg, `SELL ${pos.quantity} ${pos.tradingsymbol}`, null, null);
+      const exitType = isStopLoss ? "STOP-LOSS" : "TAKE-PROFIT";
+      const exitEmoji = isStopLoss ? "🔴" : "🟢";
+      const msg = isStopLoss
+        ? `${exitEmoji} STOP-LOSS: ${pos.tradingsymbol} down ${pnlPct.toFixed(2)}% (limit -${stopLossPct}%). Auto-selling ${pos.quantity} shares.`
+        : `${exitEmoji} TAKE-PROFIT: ${pos.tradingsymbol} up +${pnlPct.toFixed(2)}% (target +${takeProfitPct}%). Locking in ₹${pos.pnl.toFixed(2)} profit.`;
+      await logAiEvent(isStopLoss ? "stop_loss" : "trade_decision", pos.tradingsymbol, msg,
+        `SELL ${pos.quantity} ${pos.tradingsymbol}`, null, null);
 
       try {
-        // Use MARKET for stop-loss to guarantee fill regardless of price
+        // Use MARKET for auto-exits to guarantee fill regardless of price
         const orderId = await placeOrder({
           tradingsymbol: pos.tradingsymbol, exchange: "NSE",
           transaction_type: "SELL", quantity: pos.quantity,
@@ -252,21 +264,29 @@ async function runScanCycle() {
           symbol: pos.tradingsymbol, tradingSymbol: pos.tradingsymbol,
           action: "sell", quantity: pos.quantity,
           price: String(pos.last_price), value: String(pos.last_price * pos.quantity),
-          aiReasoning: `Auto stop-loss exit. Down ${pnlPct.toFixed(2)}%, limit: -${stopLossPct}%.`,
+          aiReasoning: isStopLoss
+            ? `Auto stop-loss exit. Down ${pnlPct.toFixed(2)}%, limit: -${stopLossPct}%.`
+            : `Auto take-profit exit. Up +${pnlPct.toFixed(2)}%, target: +${takeProfitPct}%. Profit: ₹${pos.pnl.toFixed(2)}.`,
           confidence: "1.00", status: "executed", orderId, pnl: String(pos.pnl), executedAt: new Date(),
         });
 
         state.tradesCount++;
-        state.lastAction = `STOP-LOSS: Sold ${pos.quantity} ${pos.tradingsymbol}`;
-        await logAiEvent("stop_loss", pos.tradingsymbol,
-          `✅ Stop-loss executed. Order: ${orderId}`, null, null, "executed");
+        state.lastAction = `${exitType}: Sold ${pos.quantity} ${pos.tradingsymbol} | P&L: ₹${pos.pnl.toFixed(2)}`;
+        await logAiEvent(isStopLoss ? "stop_loss" : "trade_decision", pos.tradingsymbol,
+          `✅ ${exitType} executed. Order: ${orderId} | P&L: ₹${pos.pnl.toFixed(2)}`, null, null, "executed");
       } catch (e) {
-        // Stop-loss failed → position unprotected → immediate kill switch
-        const critMsg = `🔴 CRITICAL: Stop-loss SELL for ${pos.tradingsymbol} FAILED: ${String(e)}. Position UNPROTECTED.`;
-        await logAiEvent("kill_switch", pos.tradingsymbol, critMsg, null, null, "triggered");
-        logger.error({ err: e, symbol: pos.tradingsymbol }, "Stop-loss execution FAILED — kill switch");
-        await triggerKillSwitch(`Stop-loss order failed for ${pos.tradingsymbol} — position unprotected`);
-        return;
+        if (isStopLoss) {
+          // Stop-loss failed → position unprotected → immediate kill switch
+          const critMsg = `🔴 CRITICAL: Stop-loss SELL for ${pos.tradingsymbol} FAILED: ${String(e)}. Position UNPROTECTED.`;
+          await logAiEvent("kill_switch", pos.tradingsymbol, critMsg, null, null, "triggered");
+          logger.error({ err: e, symbol: pos.tradingsymbol }, "Stop-loss execution FAILED — kill switch");
+          await triggerKillSwitch(`Stop-loss order failed for ${pos.tradingsymbol} — position unprotected`);
+          return;
+        } else {
+          // Take-profit failure is non-fatal — log and continue, stop-loss still protects
+          await logAiEvent("error", pos.tradingsymbol,
+            `Take-profit SELL for ${pos.tradingsymbol} failed: ${String(e)}. Stop-loss still active.`, null, null, "failed");
+        }
       }
     }
 
@@ -471,11 +491,12 @@ Respond ONLY with valid JSON (no quantity field — server calculates it):
 
       const price = q.last_price;
 
-      // Deterministic quantity — Claude's value is ignored entirely
-      const quantity = calcQuantity(capital, maxPosPct, price);
+      // Deterministic quantity — capital split into equal chunks per concurrent slot
+      // e.g. ₹5000 / 3 positions = ₹1667 per trade. Claude never chooses quantity.
+      const quantity = Math.max(0, Math.floor(chunkBudget / price));
       if (quantity === 0) {
         await logAiEvent("skipped", decision.symbol,
-          `Quantity = 0: stock price ₹${price.toFixed(2)} exceeds position budget ₹${(capital * maxPosPct / 100).toFixed(0)}. Skipping.`,
+          `Quantity = 0: stock price ₹${price.toFixed(2)} exceeds chunk budget ₹${chunkBudget} (₹${capital}÷${maxConcurrent} slots). Skipping.`,
           null, decision.confidence, "insufficient_budget");
         continue;
       }

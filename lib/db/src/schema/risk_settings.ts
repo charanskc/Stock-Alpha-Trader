@@ -16,6 +16,8 @@ export const riskSettingsTable = pgTable("risk_settings", {
   minConfidence: numeric("min_confidence", { precision: 3, scale: 2 }).notNull().default("0.65"),
   // Maximum number of trades (buy or sell) the engine may execute in a single trading day
   maxTradesPerDay: numeric("max_trades_per_day", { precision: 3, scale: 0 }).notNull().default("10"),
+  // Auto-exit a position when it gains this % (take-profit)
+  takeProfitPercent: numeric("take_profit_percent", { precision: 5, scale: 2 }).notNull().default("1.50"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });
 

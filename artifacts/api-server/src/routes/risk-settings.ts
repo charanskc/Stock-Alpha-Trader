@@ -32,6 +32,7 @@ router.put("/risk-settings", async (req, res): Promise<void> => {
   if (maxConcurrentPositions !== undefined) updates.maxConcurrentPositions = String(maxConcurrentPositions);
   if (minConfidence !== undefined) updates.minConfidence = String(minConfidence);
   if (maxTradesPerDay !== undefined) updates.maxTradesPerDay = String(maxTradesPerDay);
+  if (takeProfitPercent !== undefined) updates.takeProfitPercent = String(takeProfitPercent);
 
   const existing = await getOrCreateDefaults();
   const [updated] = await db

@@ -91,10 +91,22 @@ export function isNearMarketClose(utcNow?: Date): boolean {
 }
 
 /**
+ * NSE tick size by price band.
+ * < ₹10  → ₹0.01
+ * ₹10–₹99.99 → ₹0.05
+ * ≥ ₹100 → ₹0.10  (most large-caps including INFY, TCS, RELIANCE etc.)
+ */
+export function getNSETickSize(price: number): number {
+  if (price >= 100) return 0.10;
+  if (price >= 10) return 0.05;
+  return 0.01;
+}
+
+/**
  * Compute a limit order price with a small slippage buffer to improve fill probability.
  * BUY: limit slightly above ask to fill immediately.
  * SELL: limit slightly below bid.
- * Result is rounded to the nearest NSE tick size (₹0.05).
+ * Result is rounded to the correct NSE tick size for the stock's price band.
  */
 export function calcLimitPrice(
   price: number,
@@ -103,7 +115,9 @@ export function calcLimitPrice(
 ): number {
   const buffer = (price * bufferPct) / 100;
   const raw = side === "BUY" ? price + buffer : price - buffer;
-  return Math.round(raw * 20) / 20; // nearest ₹0.05
+  const tick = getNSETickSize(price);
+  // Round to nearest valid tick, then fix floating-point noise
+  return parseFloat((Math.round(raw / tick) * tick).toFixed(2));
 }
 
 /**

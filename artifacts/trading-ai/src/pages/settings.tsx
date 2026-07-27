@@ -81,6 +81,7 @@ export default function Settings() {
     maxPositionPercent: 20,
     maxConcurrentPositions: 3,
     minConfidence: 0.65,
+    takeProfitPercent: 1.5,
     maxTradesPerDay: 10,
   });
 
@@ -403,6 +404,12 @@ export default function Settings() {
                 "MIN AI CONFIDENCE (0–1)",
                 "Trades below this confidence score are skipped entirely.",
                 0.5, 0.99, 0.05
+              )}
+              {riskField(
+                "takeProfitPercent",
+                "TAKE PROFIT %",
+                "Auto-sell a position when it gains this percentage. Locks in profits automatically.",
+                0.5, 10, 0.25
               )}
               {riskField(
                 "maxTradesPerDay",
