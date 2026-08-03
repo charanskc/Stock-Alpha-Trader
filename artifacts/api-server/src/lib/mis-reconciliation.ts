@@ -123,16 +123,16 @@ async function tick() {
 
   if (!isWeekday) return;
 
-  // 15:15 — warning
-  if (totalMinutes === 15 * 60 + 15) {
-    await logEvent("mis_reconciliation", "⏰ 15 minutes to market close. MIS auto square-off will execute at 15:20 IST.");
-    logger.info("MIS reconciliation: 15-minute warning");
+  // 15:05 — warning
+  if (totalMinutes === 15 * 60 + 5) {
+    await logEvent("mis_reconciliation", "⏰ 25 minutes to market close. MIS auto square-off will execute at 15:10 IST (before Zerodha's 15:15 auto square-off).");
+    logger.info("MIS reconciliation: 25-minute warning");
   }
 
-  // 15:20 — force exit (runs once per day)
-  if (totalMinutes >= 15 * 60 + 20 && totalMinutes < 15 * 60 + 30 && !reconDoneToday) {
+  // 15:10 — force exit (runs once per day, 5 min before Zerodha's own auto square-off)
+  if (totalMinutes >= 15 * 60 + 10 && totalMinutes < 15 * 60 + 20 && !reconDoneToday) {
     reconDoneToday = true;
-    logger.warn("MIS reconciliation: 15:20 IST — initiating forced exit of all open positions");
+    logger.warn("MIS reconciliation: 15:10 IST — initiating forced exit of all open positions");
     await forceExitAllPositions();
   }
 }
