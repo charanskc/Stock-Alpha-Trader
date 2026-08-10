@@ -1,3 +1,8 @@
+import dns from "dns";
+// Force IPv4 for all outbound connections — Zerodha's IP whitelist is IPv4-only
+// and GCP/Replit may otherwise connect over IPv6 (a different address entirely)
+dns.setDefaultResultOrder("ipv4first");
+
 import express, { type Express } from "express";
 import cors from "cors";
 import pinoHttp from "pino-http";
