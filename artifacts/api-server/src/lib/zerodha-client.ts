@@ -195,8 +195,11 @@ export async function placeOrder(params: {
   order_type: "MARKET" | "LIMIT";
   product: "MIS" | "CNC";
   price?: number;
+  validity?: "DAY" | "IOC";
 }): Promise<string> {
-  const data = await kiteRequest("POST", "/orders/regular", params as unknown as Record<string, unknown>) as { order_id: string };
+  // Kite requires validity; DAY is correct for all MIS intraday orders
+  const payload = { validity: "DAY", ...params };
+  const data = await kiteRequest("POST", "/orders/regular", payload as unknown as Record<string, unknown>) as { order_id: string };
   return data.order_id;
 }
 
