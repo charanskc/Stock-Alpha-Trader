@@ -5,7 +5,11 @@ import { logger } from "./logger";
 
 const API_KEY = process.env.ZERODHA_API_KEY;
 const API_SECRET = process.env.ZERODHA_API_SECRET;
-const BASE_URL = "https://api.kite.trade";
+
+// If KITE_PROXY_URL is set (e.g. a Cloudflare Worker), all API calls go through it.
+// This gives a stable outbound IP regardless of Replit container restarts.
+// Otherwise falls back to direct Kite API — useful in local dev.
+const BASE_URL = process.env.KITE_PROXY_URL?.replace(/\/$/, "") ?? "https://api.kite.trade";
 
 // In-memory session store (persists across requests in same process)
 let accessToken: string | null = null;
