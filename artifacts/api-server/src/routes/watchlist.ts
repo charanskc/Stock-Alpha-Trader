@@ -4,22 +4,10 @@ import { getZerodhaSession, getQuotes, NSE_WATCHLIST } from "../lib/zerodha-clie
 const router: IRouter = Router();
 
 router.get("/watchlist", async (req, res): Promise<void> => {
-  const session = getZerodhaSession();
+  const session = await getZerodhaSession();
 
   if (!session.isConnected) {
-    // Return watchlist with mock prices when not connected
-    const mockWatchlist = NSE_WATCHLIST.map((stock, i) => ({
-      symbol: stock.symbol,
-      name: stock.name,
-      currentPrice: 1000 + i * 150 + Math.random() * 50,
-      change: (Math.random() - 0.5) * 30,
-      changePercent: (Math.random() - 0.5) * 3,
-      volume: Math.floor(Math.random() * 5000000 + 500000),
-      high: 1050 + i * 150,
-      low: 950 + i * 150,
-      open: 1010 + i * 150,
-    }));
-    res.json(mockWatchlist);
+    res.status(503).json({ error: "Execution market data unavailable" });
     return;
   }
 

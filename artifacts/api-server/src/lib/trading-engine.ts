@@ -1,10 +1,12 @@
-import { anthropic } from "@workspace/integrations-anthropic-ai";
+import { getAnthropic } from "@workspace/integrations-anthropic-ai";
 import { db, tradesTable, aiLogTable, tradingSessionsTable, capitalTable, riskSettingsTable } from "@workspace/db";
 import { desc, eq, gte, and } from "drizzle-orm";
 import { logger } from "./logger";
 import { isMarketOpen } from "./market-utils";
+import { parseAiDecisions } from "./decision-validation";
+import { randomUUID } from "node:crypto";
 import {
-  getZerodhaSession, getQuotes, getPositions, placeOrder, getOrderStatus,
+  getZerodhaSession, getQuotes, getPositions, publishTradeSignal, getOrderStatus,
   NSE_WATCHLIST, type KiteQuote,
 } from "./zerodha-client";
 import {
@@ -40,6 +42,8 @@ const state: TradingEngineState = {
 
 // Per-scan idempotency lock — cleared at the top of every scan cycle
 let currentScanOrderedSymbols = new Set<string>();
+let scanInProgress = false;
+let starting = false;
 
 // ─── Public API ───────────────────────────────────────────────────────────────
 
@@ -99,9 +103,11 @@ async function triggerKillSwitch(reason: string) {
 // ─── Start / Stop ─────────────────────────────────────────────────────────────
 
 export async function startEngine(capitalAmount?: number): Promise<void> {
-  if (state.isRunning) throw new Error("Trading engine already running");
-  const session = getZerodhaSession();
-  if (!session.isConnected) throw new Error("Not connected to Zerodha");
+  if (state.isRunning || starting) throw new Error("Trading engine already running or starting");
+  starting = true;
+  try {
+  const session = await getZerodhaSession();
+  if (!session.isConnected) throw new Error("Execution account is not connected");
 
   const capitalRows = await db.select().from(capitalTable).limit(1);
   if (capitalRows.length === 0) {
@@ -130,6 +136,7 @@ export async function startEngine(capitalAmount?: number): Promise<void> {
     null, null, null);
 
   await runScanCycle();
+  if (!state.isRunning) return;
 
   const SCAN_INTERVAL_MS = 3 * 60 * 1000;
   state.scanInterval = setInterval(async () => {
@@ -138,10 +145,12 @@ export async function startEngine(capitalAmount?: number): Promise<void> {
   }, SCAN_INTERVAL_MS);
   state.nextScanIn = SCAN_INTERVAL_MS / 1000;
   logger.info({ sessionId: session_.id }, "Trading engine started");
+  } finally { starting = false; }
 }
 
 export async function stopEngine(reason = "User requested stop"): Promise<void> {
   if (!state.isRunning) return;
+  state.isRunning = false;
   if (state.scanInterval) { clearInterval(state.scanInterval); state.scanInterval = null; }
   if (state.sessionId) {
     await db.update(tradingSessionsTable).set({
@@ -163,7 +172,8 @@ export async function stopEngine(reason = "User requested stop"): Promise<void> 
 // ─── Main Scan Cycle ──────────────────────────────────────────────────────────
 
 async function runScanCycle() {
-  if (!isMarketOpen()) return;
+  if (!isMarketOpen() || scanInProgress || !state.isRunning) return;
+  scanInProgress = true;
 
   // Clear per-scan idempotency lock at the top of every cycle
   currentScanOrderedSymbols = new Set();
@@ -253,27 +263,28 @@ async function runScanCycle() {
 
       try {
         // Use MARKET for auto-exits to guarantee fill regardless of price
-        const orderId = await placeOrder({
-          tradingsymbol: pos.tradingsymbol, exchange: "NSE",
-          transaction_type: "SELL", quantity: pos.quantity,
-          order_type: "MARKET", product: "MIS",
-        });
-        currentScanOrderedSymbols.add(dedupeKey);
-
-        await db.insert(tradesTable).values({
+        const [exitTrade] = await db.insert(tradesTable).values({
           symbol: pos.tradingsymbol, tradingSymbol: pos.tradingsymbol,
           action: "sell", quantity: pos.quantity,
           price: String(pos.last_price), value: String(pos.last_price * pos.quantity),
           aiReasoning: isStopLoss
             ? `Auto stop-loss exit. Down ${pnlPct.toFixed(2)}%, limit: -${stopLossPct}%.`
             : `Auto take-profit exit. Up +${pnlPct.toFixed(2)}%, target: +${takeProfitPct}%. Profit: ₹${pos.pnl.toFixed(2)}.`,
-          confidence: "1.00", status: "executed", orderId, pnl: String(pos.pnl), executedAt: new Date(),
+          confidence: "1.00", status: "pending_fill",
+        }).returning();
+        const orderId = randomUUID();
+        await db.update(tradesTable).set({ orderId }).where(eq(tradesTable.id, exitTrade.id));
+        await publishTradeSignal({
+          trade_id: orderId, symbol: pos.tradingsymbol, action: "SELL", confidence: 1,
+          qty: pos.quantity, reference_price: pos.last_price, stop_loss: 0, target: 0,
+          timestamp: exitTrade.createdAt.toISOString(), reasoning: msg, order_type: "MARKET",
         });
+        currentScanOrderedSymbols.add(dedupeKey);
 
         state.tradesCount++;
-        state.lastAction = `${exitType}: Sold ${pos.quantity} ${pos.tradingsymbol} | P&L: ₹${pos.pnl.toFixed(2)}`;
+        state.lastAction = `${exitType}: Exit signal queued for ${pos.quantity} ${pos.tradingsymbol}`;
         await logAiEvent(isStopLoss ? "stop_loss" : "trade_decision", pos.tradingsymbol,
-          `✅ ${exitType} executed. Order: ${orderId} | P&L: ₹${pos.pnl.toFixed(2)}`, null, null, "executed");
+          `${exitType} signal queued: ${orderId}. Awaiting execution confirmation.`, null, null, "pending_fill");
       } catch (e) {
         if (isStopLoss) {
           // Stop-loss failed → position unprotected → immediate kill switch
@@ -403,14 +414,13 @@ Respond ONLY with valid JSON (no quantity field — server calculates it):
 
     let aiResponse: { marketSummary?: string; decisions?: Array<{ symbol: string; action: string; confidence: number; reasoning: string }> };
     try {
-      const msg = await anthropic.messages.create({
+      const msg = await getAnthropic().messages.create({
         model: "claude-sonnet-4-6", max_tokens: 4096, system: systemPrompt,
         messages: [{ role: "user", content: userPrompt }],
       });
       const textBlock = msg.content.find((b: { type: string }) => b.type === "text");
       const raw = textBlock && "text" in textBlock ? (textBlock as { text: string }).text : "{}";
-      const jsonMatch = raw.match(/\{[\s\S]*\}/);
-      aiResponse = jsonMatch ? JSON.parse(jsonMatch[0]) : { decisions: [] };
+      aiResponse = parseAiDecisions(raw);
     } catch (e) {
       state.consecutiveErrors++;
       await logAiEvent("error", null,
@@ -426,6 +436,7 @@ Respond ONLY with valid JSON (no quantity field — server calculates it):
 
     // ── Execute decisions ─────────────────────────────────────────────────
     for (const decision of (aiResponse.decisions ?? [])) {
+      if (!state.isRunning) break;
       if (decision.action === "HOLD") continue;
 
       // Re-check max trades (stop-loss trades above also count)
@@ -493,7 +504,8 @@ Respond ONLY with valid JSON (no quantity field — server calculates it):
 
       // Deterministic quantity — capital split into equal chunks per concurrent slot
       // e.g. ₹5000 / 3 positions = ₹1667 per trade. Claude never chooses quantity.
-      const quantity = Math.max(0, Math.floor(chunkBudget / price));
+      const heldQuantity = openPositions.find(position => position.tradingsymbol === decision.symbol)?.quantity ?? 0;
+      const quantity = decision.action === "SELL" ? heldQuantity : Math.max(0, Math.floor(chunkBudget / price));
       if (quantity === 0) {
         await logAiEvent("skipped", decision.symbol,
           `Quantity = 0: stock price ₹${price.toFixed(2)} exceeds chunk budget ₹${chunkBudget} (₹${capital}÷${maxConcurrent} slots). Skipping.`,
@@ -520,12 +532,16 @@ Respond ONLY with valid JSON (no quantity field — server calculates it):
 
       // Register in idempotency lock BEFORE placing (prevents retry if next line throws)
       currentScanOrderedSymbols.add(dedupeKey);
+      const signalId = randomUUID();
+      await db.update(tradesTable).set({ orderId: signalId }).where(eq(tradesTable.id, trade.id));
 
       try {
-        const orderId = await placeOrder({
-          tradingsymbol: decision.symbol, exchange: "NSE",
-          transaction_type: decision.action === "BUY" ? "BUY" : "SELL",
-          quantity, order_type: "LIMIT", price: limitPrice, product: "MIS",
+        const orderId = await publishTradeSignal({
+          trade_id: signalId, symbol: decision.symbol, action: decision.action === "BUY" ? "BUY" : "SELL",
+          confidence: decision.confidence, qty: quantity, reference_price: limitPrice,
+          stop_loss: decision.action === "BUY" ? price * (1 - stopLossPct / 100) : 0,
+          target: decision.action === "BUY" ? price * (1 + takeProfitPct / 100) : 0,
+          timestamp: trade.createdAt.toISOString(), reasoning: decision.reasoning, order_type: "LIMIT",
         });
 
         // ── Fill verification: check order status after brief delay ──────
@@ -560,10 +576,9 @@ Respond ONLY with valid JSON (no quantity field — server calculates it):
 
         logger.info({ symbol: decision.symbol, action: decision.action, quantity, orderId, status: tradeStatus }, "Trade placed");
       } catch (e) {
-        currentScanOrderedSymbols.delete(dedupeKey);
-        await db.update(tradesTable).set({ status: "failed" }).where(eq(tradesTable.id, trade.id));
-        await logAiEvent("error", decision.symbol, `Order placement failed: ${String(e)}`, null, null, "failed");
-        logger.error({ err: e, symbol: decision.symbol }, "Trade placement failed");
+        await db.update(tradesTable).set({ status: "unknown" }).where(eq(tradesTable.id, trade.id));
+        await logAiEvent("error", decision.symbol, `Signal outcome uncertain; reconcile ${signalId}: ${String(e)}`, null, null, "unknown");
+        logger.error({ err: e, trade_id: signalId, symbol: decision.symbol }, "Signal publication uncertain; no automatic replacement");
       }
     }
 
@@ -576,5 +591,7 @@ Respond ONLY with valid JSON (no quantity field — server calculates it):
       `Scan cycle error (${state.consecutiveErrors}/${MAX_CONSECUTIVE_ERRORS}): ${String(e)}`, null, null, null);
     if (state.consecutiveErrors >= MAX_CONSECUTIVE_ERRORS)
       await triggerKillSwitch(`${MAX_CONSECUTIVE_ERRORS} unhandled scan cycle errors`);
+  } finally {
+    scanInProgress = false;
   }
 }

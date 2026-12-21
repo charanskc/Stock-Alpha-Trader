@@ -1,0 +1,1 @@
+"""Independent, paper-default execution boundary for Alpha Trader."""

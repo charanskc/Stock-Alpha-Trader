@@ -13,6 +13,10 @@ router.get("/trades", async (req, res): Promise<void> => {
   }
 
   const { limit = 50, offset = 0 } = parsed.data;
+  if (!Number.isInteger(limit) || limit < 1 || limit > 200 || !Number.isInteger(offset) || offset < 0 || offset > 1000000) {
+    res.status(400).json({ error: "Invalid trade pagination" });
+    return;
+  }
 
   const [trades, totalRows] = await Promise.all([
     db.select().from(tradesTable)
@@ -53,6 +57,10 @@ router.get("/trades/:id", async (req, res): Promise<void> => {
 
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const id = parseInt(raw, 10);
+  if (!/^[1-9]\d*$/.test(raw) || !Number.isSafeInteger(id)) {
+    res.status(400).json({ error: "Invalid trade ID" });
+    return;
+  }
 
   const rows = await db.select().from(tradesTable)
     .where(eq(tradesTable.id, id));

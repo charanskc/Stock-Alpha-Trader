@@ -30,6 +30,8 @@ interface RiskSettings {
   maxPositionPercent: number;
   maxConcurrentPositions: number;
   minConfidence: number;
+  takeProfitPercent: number;
+  maxTradesPerDay: number;
 }
 
 function useRiskSettings() {

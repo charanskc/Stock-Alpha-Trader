@@ -133,3 +133,19 @@ export function isShortSell(
   const pos = openPositions.find((p) => p.tradingsymbol === symbol);
   return !pos || pos.quantity <= 0;
 }
+
+/**
+ * Total P&L from the trade ledger: realized P&L of closed trades plus
+ * unrealized P&L of open positions. Account value is not used because it
+ * also contains funds the bot never traded, so it is not a P&L baseline.
+ * The percentage is relative to allocated capital, when one is set.
+ */
+export function calcTotalPnl(
+  realizedPnl: number,
+  unrealizedPnl: number,
+  allocatedCapital: number,
+): { totalPnl: number; totalPnlPercent: number } {
+  const totalPnl = realizedPnl + unrealizedPnl;
+  const totalPnlPercent = allocatedCapital > 0 ? (totalPnl / allocatedCapital) * 100 : 0;
+  return { totalPnl, totalPnlPercent };
+}

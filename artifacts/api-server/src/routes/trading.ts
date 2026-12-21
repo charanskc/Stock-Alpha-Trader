@@ -10,7 +10,11 @@ router.get("/trading/status", async (_req, res): Promise<void> => {
 
 router.post("/trading/start", async (req, res): Promise<void> => {
   const parsed = StartTradingBody.safeParse(req.body ?? {});
-  const capitalAmount = parsed.success ? parsed.data.capitalAmount : undefined;
+  if (!parsed.success || (parsed.data.capitalAmount !== undefined && (!Number.isFinite(parsed.data.capitalAmount) || parsed.data.capitalAmount <= 0))) {
+    res.status(400).json({ error: "capitalAmount must be finite and positive" });
+    return;
+  }
+  const capitalAmount = parsed.data.capitalAmount;
 
   try {
     await startEngine(capitalAmount);

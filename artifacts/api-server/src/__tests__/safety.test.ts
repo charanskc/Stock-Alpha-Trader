@@ -8,7 +8,21 @@ import {
   validateQuotes,
   isStaleData,
   calcMomentum,
+  calcTotalPnl,
 } from "../lib/safety-utils";
+
+describe("calcTotalPnl — from the trade ledger, not account value", () => {
+  test("no trades means zero P&L, regardless of allocation or account size", () => {
+    expect(calcTotalPnl(0, 0, 10000)).toEqual({ totalPnl: 0, totalPnlPercent: 0 });
+  });
+  test("sums realized and unrealized P&L against allocated capital", () => {
+    expect(calcTotalPnl(800, 200, 10000)).toEqual({ totalPnl: 1000, totalPnlPercent: 10 });
+    expect(calcTotalPnl(-300, -200, 10000)).toEqual({ totalPnl: -500, totalPnlPercent: -5 });
+  });
+  test("no allocation reports the amount without a percentage", () => {
+    expect(calcTotalPnl(500, 0, 0)).toEqual({ totalPnl: 500, totalPnlPercent: 0 });
+  });
+});
 
 // ─── calcQuantity ─────────────────────────────────────────────────────────────
 describe("calcQuantity — deterministic, never uses Claude's value", () => {

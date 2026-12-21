@@ -11,6 +11,8 @@ export type TradeStatus = typeof TradeStatus[keyof typeof TradeStatus];
 
 export const TradeStatus = {
   pending: 'pending',
+  pending_fill: 'pending_fill',
+  unknown: 'unknown',
   executed: 'executed',
   failed: 'failed',
   cancelled: 'cancelled',

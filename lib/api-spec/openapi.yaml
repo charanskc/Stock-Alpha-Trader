@@ -30,6 +30,33 @@ tags:
     description: AI decision log
 
 paths:
+  /risk-settings:
+    get:
+      operationId: getRiskSettings
+      summary: Get analysis risk settings
+      responses:
+        "200":
+          description: Analysis settings; execution limits remain independently enforced
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RiskSettings"
+    put:
+      operationId: updateRiskSettings
+      summary: Update analysis risk settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RiskSettings"
+      responses:
+        "200":
+          description: Updated settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RiskSettings"
   /healthz:
     get:
       operationId: healthCheck
@@ -447,7 +474,7 @@ components:
           type: number
         status:
           type: string
-          enum: [pending, executed, failed, cancelled]
+          enum: [pending, pending_fill, unknown, executed, failed, cancelled]
         pnl:
           type: ["number", "null"]
         orderId:
@@ -540,6 +567,9 @@ components:
     ZerodhaStatus:
       type: object
       properties:
+        mode:
+          type: string
+          enum: [paper, live]
         isConnected:
           type: boolean
         userId:
@@ -553,6 +583,39 @@ components:
       required:
         - isConnected
         - apiConfigured
+
+    RiskSettings:
+      type: object
+      properties:
+        stopLossPercent:
+          type: number
+          minimum: 0.01
+          maximum: 50
+        maxDailyLossPercent:
+          type: number
+          minimum: 0.01
+          maximum: 50
+        maxPositionPercent:
+          type: number
+          minimum: 0.01
+          maximum: 100
+        maxConcurrentPositions:
+          type: integer
+          minimum: 1
+          maximum: 100
+        minConfidence:
+          type: number
+          minimum: 0
+          maximum: 1
+        takeProfitPercent:
+          type: number
+          minimum: 0.01
+          maximum: 100
+        maxTradesPerDay:
+          type: integer
+          minimum: 1
+          maximum: 999
+      required: [stopLossPercent, maxDailyLossPercent, maxPositionPercent, maxConcurrentPositions, minConfidence, takeProfitPercent, maxTradesPerDay]
 
     Capital:
       type: object

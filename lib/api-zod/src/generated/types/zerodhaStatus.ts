@@ -5,8 +5,10 @@
  * AI Trading Bot API for NSE stocks via Zerodha
  * OpenAPI spec version: 0.1.0
  */
+import type { ZerodhaStatusMode } from './zerodhaStatusMode';
 
 export interface ZerodhaStatus {
+  mode?: ZerodhaStatusMode;
   isConnected: boolean;
   /** @nullable */
   userId?: string | null;

@@ -1,0 +1,1 @@
+"""Broker-independent analysis, news weighting and technical signals."""

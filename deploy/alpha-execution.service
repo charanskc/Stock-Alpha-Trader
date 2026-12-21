@@ -1,0 +1,23 @@
+[Unit]
+Description=Alpha Trader execution worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=alpha
+Group=alpha
+WorkingDirectory=/opt/alpha-trader
+EnvironmentFile=/opt/alpha-trader/.env
+ExecStart=/opt/alpha-trader/.venv/bin/python -m execution_service
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=90
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/alpha-trader/data
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

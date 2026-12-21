@@ -57,6 +57,8 @@ export type TradeStatus = typeof TradeStatus[keyof typeof TradeStatus];
 
 export const TradeStatus = {
   pending: 'pending',
+  pending_fill: 'pending_fill',
+  unknown: 'unknown',
   executed: 'executed',
   failed: 'failed',
   cancelled: 'cancelled',
@@ -139,7 +141,16 @@ export interface TradingStatus {
   nextScanIn?: number | null;
 }
 
+export type ZerodhaStatusMode = typeof ZerodhaStatusMode[keyof typeof ZerodhaStatusMode];
+
+
+export const ZerodhaStatusMode = {
+  paper: 'paper',
+  live: 'live',
+} as const;
+
 export interface ZerodhaStatus {
+  mode?: ZerodhaStatusMode;
   isConnected: boolean;
   /** @nullable */
   userId?: string | null;
@@ -148,6 +159,44 @@ export interface ZerodhaStatus {
   /** @nullable */
   expiresAt?: string | null;
   apiConfigured: boolean;
+}
+
+export interface RiskSettings {
+  /**
+     * @minimum 0.01
+     * @maximum 50
+     */
+  stopLossPercent: number;
+  /**
+     * @minimum 0.01
+     * @maximum 50
+     */
+  maxDailyLossPercent: number;
+  /**
+     * @minimum 0.01
+     * @maximum 100
+     */
+  maxPositionPercent: number;
+  /**
+     * @minimum 1
+     * @maximum 100
+     */
+  maxConcurrentPositions: number;
+  /**
+     * @minimum 0
+     * @maximum 1
+     */
+  minConfidence: number;
+  /**
+     * @minimum 0.01
+     * @maximum 100
+     */
+  takeProfitPercent: number;
+  /**
+     * @minimum 1
+     * @maximum 999
+     */
+  maxTradesPerDay: number;
 }
 
 export interface Capital {

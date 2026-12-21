@@ -1,6 +1,8 @@
 import { Router, type IRouter } from "express";
-import { db, capitalTable } from "@workspace/db";
+import { db, capitalTable, tradesTable } from "@workspace/db";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { getZerodhaSession, getPositions, getFunds } from "../lib/zerodha-client";
+import { calcTotalPnl } from "../lib/safety-utils";
 
 const router: IRouter = Router();
 
@@ -10,7 +12,7 @@ router.get("/portfolio", async (req, res): Promise<void> => {
   const initialCapital = capital ? parseFloat(capital.initialAmount) : 0;
   const currentCapital = capital ? parseFloat(capital.currentAmount) : 0;
 
-  const session = getZerodhaSession();
+  const session = await getZerodhaSession();
 
   if (!session.isConnected) {
     res.json({
@@ -32,11 +34,15 @@ router.get("/portfolio", async (req, res): Promise<void> => {
     const investedValue = positions.reduce((sum, p) => sum + p.average_price * p.quantity, 0);
     const currentValue = positions.reduce((sum, p) => sum + p.last_price * p.quantity, 0);
     const positionPnl = positions.reduce((sum, p) => sum + p.pnl, 0);
-    const todayPnl = positions.reduce((sum, p) => sum + p.day_change * p.quantity, 0);
+    const todayPnl = posData.net.reduce((sum, p) => sum + p.pnl, 0);
     const availableCash = funds.available?.live_balance ?? currentCapital;
     const totalValue = availableCash + currentValue;
-    const totalPnl = totalValue - initialCapital;
-    const totalPnlPercent = initialCapital > 0 ? (totalPnl / initialCapital) * 100 : 0;
+    const realizedRows = await db
+      .select({ pnl: tradesTable.pnl })
+      .from(tradesTable)
+      .where(and(eq(tradesTable.status, "executed"), eq(tradesTable.action, "sell"), isNotNull(tradesTable.pnl)));
+    const realizedPnl = realizedRows.reduce((sum, t) => sum + parseFloat(t.pnl!), 0);
+    const { totalPnl, totalPnlPercent } = calcTotalPnl(realizedPnl, currentValue - investedValue, initialCapital);
 
     res.json({
       initialCapital,
@@ -64,7 +70,7 @@ router.get("/portfolio", async (req, res): Promise<void> => {
 });
 
 router.get("/positions", async (req, res): Promise<void> => {
-  const session = getZerodhaSession();
+  const session = await getZerodhaSession();
 
   if (!session.isConnected) {
     res.json([]);

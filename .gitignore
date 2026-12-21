@@ -47,3 +47,23 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+.venv/
+.coverage
+htmlcov/
+data/
+reports/
+*.sqlite3*
+*.db-wal
+*.db-shm
+
+# Local-only: platform attachments, third-party reference material, tool output
+attached_assets/
+reference/
+.playwright-mcp/
+.agents/
+.config/

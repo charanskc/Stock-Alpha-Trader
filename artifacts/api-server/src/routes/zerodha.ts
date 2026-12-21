@@ -11,7 +11,7 @@ const router: IRouter = Router();
 
 router.get("/zerodha/login-url", async (req, res): Promise<void> => {
   try {
-    const url = getLoginUrl();
+    const url = await getLoginUrl();
     res.json({ url });
   } catch (e) {
     req.log.warn({ err: e }, "Cannot generate Zerodha login URL");
@@ -20,13 +20,14 @@ router.get("/zerodha/login-url", async (req, res): Promise<void> => {
 });
 
 router.get("/zerodha/status", async (_req, res): Promise<void> => {
-  const session = getZerodhaSession();
+  const session = await getZerodhaSession();
   res.json({
     isConnected: session.isConnected,
     userId: session.userId,
     userName: session.userName,
     expiresAt: session.expiresAt?.toISOString() ?? null,
     apiConfigured: session.apiConfigured,
+    mode: session.mode,
   });
 });
 
@@ -53,13 +54,13 @@ router.post("/zerodha/connect", async (req, res): Promise<void> => {
 });
 
 router.post("/zerodha/disconnect", async (_req, res): Promise<void> => {
-  clearZerodhaSession();
+  await clearZerodhaSession();
   res.json({
     isConnected: false,
     userId: null,
     userName: null,
     expiresAt: null,
-    apiConfigured: !!(process.env.ZERODHA_API_KEY && process.env.ZERODHA_API_SECRET),
+    apiConfigured: true,
   });
 });
 

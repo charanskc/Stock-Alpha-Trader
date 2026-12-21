@@ -1,0 +1,89 @@
+services:
+  execution:
+    build: .
+    init: true
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TRADING_MODE: ${TRADING_MODE:-paper}
+      EXECUTION_API_TOKEN: ${EXECUTION_API_TOKEN:?Set a random EXECUTION_API_TOKEN of at least 32 characters}
+      EXECUTION_HOST: 0.0.0.0
+      EXECUTION_DATABASE: /app/data/execution.sqlite3
+    ports:
+      - "127.0.0.1:${EXECUTION_PORT:-8787}:8787"
+    volumes:
+      - execution-state:/app/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 768m
+    stop_grace_period: 90s
+  database:
+    image: postgres:17-bookworm
+    profiles: [full, setup]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: alpha
+      POSTGRES_USER: alpha
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    volumes:
+      - analysis-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U alpha -d alpha"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  api:
+    profiles: [full]
+    build:
+      context: .
+      dockerfile: Dockerfile.node
+      target: api
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      TRADING_MODE: ${TRADING_MODE:-paper}
+      EXECUTION_SERVICE_URL: http://execution:8787
+      EXECUTION_ALLOW_PRIVATE_HTTP: "true"
+      DATABASE_URL: postgresql://alpha:${POSTGRES_PASSWORD:-}@database:5432/alpha
+    depends_on:
+      execution:
+        condition: service_healthy
+      database:
+        condition: service_healthy
+  schema:
+    profiles: [setup]
+    build:
+      context: .
+      dockerfile: Dockerfile.node
+      target: build
+    environment:
+      DATABASE_URL: postgresql://alpha:${POSTGRES_PASSWORD:-}@database:5432/alpha
+    command: [pnpm, --filter, "@workspace/db", push]
+    depends_on:
+      database:
+        condition: service_healthy
+  web:
+    profiles: [full]
+    build:
+      context: .
+      dockerfile: Dockerfile.node
+      target: web
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      - api
+    restart: unless-stopped
+volumes:
+  execution-state:
+  analysis-postgres:

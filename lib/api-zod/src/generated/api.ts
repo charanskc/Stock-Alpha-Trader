@@ -9,6 +9,107 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Get analysis risk settings
+ */
+export const getRiskSettingsResponseStopLossPercentMin = 0.01;
+export const getRiskSettingsResponseStopLossPercentMax = 50;
+
+export const getRiskSettingsResponseMaxDailyLossPercentMin = 0.01;
+export const getRiskSettingsResponseMaxDailyLossPercentMax = 50;
+
+export const getRiskSettingsResponseMaxPositionPercentMin = 0.01;
+export const getRiskSettingsResponseMaxPositionPercentMax = 100;
+
+export const getRiskSettingsResponseMaxConcurrentPositionsMax = 100;
+
+export const getRiskSettingsResponseMinConfidenceMin = 0;
+export const getRiskSettingsResponseMinConfidenceMax = 1;
+
+export const getRiskSettingsResponseTakeProfitPercentMin = 0.01;
+export const getRiskSettingsResponseTakeProfitPercentMax = 100;
+
+export const getRiskSettingsResponseMaxTradesPerDayMax = 999;
+
+
+
+export const GetRiskSettingsResponse = zod.object({
+  "stopLossPercent": zod.number().min(getRiskSettingsResponseStopLossPercentMin).max(getRiskSettingsResponseStopLossPercentMax),
+  "maxDailyLossPercent": zod.number().min(getRiskSettingsResponseMaxDailyLossPercentMin).max(getRiskSettingsResponseMaxDailyLossPercentMax),
+  "maxPositionPercent": zod.number().min(getRiskSettingsResponseMaxPositionPercentMin).max(getRiskSettingsResponseMaxPositionPercentMax),
+  "maxConcurrentPositions": zod.number().min(1).max(getRiskSettingsResponseMaxConcurrentPositionsMax),
+  "minConfidence": zod.number().min(getRiskSettingsResponseMinConfidenceMin).max(getRiskSettingsResponseMinConfidenceMax),
+  "takeProfitPercent": zod.number().min(getRiskSettingsResponseTakeProfitPercentMin).max(getRiskSettingsResponseTakeProfitPercentMax),
+  "maxTradesPerDay": zod.number().min(1).max(getRiskSettingsResponseMaxTradesPerDayMax)
+})
+
+
+/**
+ * @summary Update analysis risk settings
+ */
+export const updateRiskSettingsBodyStopLossPercentMin = 0.01;
+export const updateRiskSettingsBodyStopLossPercentMax = 50;
+
+export const updateRiskSettingsBodyMaxDailyLossPercentMin = 0.01;
+export const updateRiskSettingsBodyMaxDailyLossPercentMax = 50;
+
+export const updateRiskSettingsBodyMaxPositionPercentMin = 0.01;
+export const updateRiskSettingsBodyMaxPositionPercentMax = 100;
+
+export const updateRiskSettingsBodyMaxConcurrentPositionsMax = 100;
+
+export const updateRiskSettingsBodyMinConfidenceMin = 0;
+export const updateRiskSettingsBodyMinConfidenceMax = 1;
+
+export const updateRiskSettingsBodyTakeProfitPercentMin = 0.01;
+export const updateRiskSettingsBodyTakeProfitPercentMax = 100;
+
+export const updateRiskSettingsBodyMaxTradesPerDayMax = 999;
+
+
+
+export const UpdateRiskSettingsBody = zod.object({
+  "stopLossPercent": zod.number().min(updateRiskSettingsBodyStopLossPercentMin).max(updateRiskSettingsBodyStopLossPercentMax),
+  "maxDailyLossPercent": zod.number().min(updateRiskSettingsBodyMaxDailyLossPercentMin).max(updateRiskSettingsBodyMaxDailyLossPercentMax),
+  "maxPositionPercent": zod.number().min(updateRiskSettingsBodyMaxPositionPercentMin).max(updateRiskSettingsBodyMaxPositionPercentMax),
+  "maxConcurrentPositions": zod.number().min(1).max(updateRiskSettingsBodyMaxConcurrentPositionsMax),
+  "minConfidence": zod.number().min(updateRiskSettingsBodyMinConfidenceMin).max(updateRiskSettingsBodyMinConfidenceMax),
+  "takeProfitPercent": zod.number().min(updateRiskSettingsBodyTakeProfitPercentMin).max(updateRiskSettingsBodyTakeProfitPercentMax),
+  "maxTradesPerDay": zod.number().min(1).max(updateRiskSettingsBodyMaxTradesPerDayMax)
+})
+
+export const updateRiskSettingsResponseStopLossPercentMin = 0.01;
+export const updateRiskSettingsResponseStopLossPercentMax = 50;
+
+export const updateRiskSettingsResponseMaxDailyLossPercentMin = 0.01;
+export const updateRiskSettingsResponseMaxDailyLossPercentMax = 50;
+
+export const updateRiskSettingsResponseMaxPositionPercentMin = 0.01;
+export const updateRiskSettingsResponseMaxPositionPercentMax = 100;
+
+export const updateRiskSettingsResponseMaxConcurrentPositionsMax = 100;
+
+export const updateRiskSettingsResponseMinConfidenceMin = 0;
+export const updateRiskSettingsResponseMinConfidenceMax = 1;
+
+export const updateRiskSettingsResponseTakeProfitPercentMin = 0.01;
+export const updateRiskSettingsResponseTakeProfitPercentMax = 100;
+
+export const updateRiskSettingsResponseMaxTradesPerDayMax = 999;
+
+
+
+export const UpdateRiskSettingsResponse = zod.object({
+  "stopLossPercent": zod.number().min(updateRiskSettingsResponseStopLossPercentMin).max(updateRiskSettingsResponseStopLossPercentMax),
+  "maxDailyLossPercent": zod.number().min(updateRiskSettingsResponseMaxDailyLossPercentMin).max(updateRiskSettingsResponseMaxDailyLossPercentMax),
+  "maxPositionPercent": zod.number().min(updateRiskSettingsResponseMaxPositionPercentMin).max(updateRiskSettingsResponseMaxPositionPercentMax),
+  "maxConcurrentPositions": zod.number().min(1).max(updateRiskSettingsResponseMaxConcurrentPositionsMax),
+  "minConfidence": zod.number().min(updateRiskSettingsResponseMinConfidenceMin).max(updateRiskSettingsResponseMinConfidenceMax),
+  "takeProfitPercent": zod.number().min(updateRiskSettingsResponseTakeProfitPercentMin).max(updateRiskSettingsResponseTakeProfitPercentMax),
+  "maxTradesPerDay": zod.number().min(1).max(updateRiskSettingsResponseMaxTradesPerDayMax)
+})
+
+
+/**
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
@@ -85,7 +186,7 @@ export const ListTradesResponse = zod.object({
   "value": zod.number(),
   "aiReasoning": zod.string(),
   "confidence": zod.number(),
-  "status": zod.enum(['pending', 'executed', 'failed', 'cancelled']),
+  "status": zod.enum(['pending', 'pending_fill', 'unknown', 'executed', 'failed', 'cancelled']),
   "pnl": zod.number().nullish(),
   "orderId": zod.string().nullish(),
   "executedAt": zod.string().nullish(),
@@ -113,7 +214,7 @@ export const GetTradeResponse = zod.object({
   "value": zod.number(),
   "aiReasoning": zod.string(),
   "confidence": zod.number(),
-  "status": zod.enum(['pending', 'executed', 'failed', 'cancelled']),
+  "status": zod.enum(['pending', 'pending_fill', 'unknown', 'executed', 'failed', 'cancelled']),
   "pnl": zod.number().nullish(),
   "orderId": zod.string().nullish(),
   "executedAt": zod.string().nullish(),
@@ -207,6 +308,7 @@ export const ConnectZerodhaBody = zod.object({
 })
 
 export const ConnectZerodhaResponse = zod.object({
+  "mode": zod.enum(['paper', 'live']).optional(),
   "isConnected": zod.boolean(),
   "userId": zod.string().nullish(),
   "userName": zod.string().nullish(),
@@ -219,6 +321,7 @@ export const ConnectZerodhaResponse = zod.object({
  * @summary Get Zerodha connection status
  */
 export const GetZerodhaStatusResponse = zod.object({
+  "mode": zod.enum(['paper', 'live']).optional(),
   "isConnected": zod.boolean(),
   "userId": zod.string().nullish(),
   "userName": zod.string().nullish(),
@@ -231,6 +334,7 @@ export const GetZerodhaStatusResponse = zod.object({
  * @summary Disconnect from Zerodha
  */
 export const DisconnectZerodhaResponse = zod.object({
+  "mode": zod.enum(['paper', 'live']).optional(),
   "isConnected": zod.boolean(),
   "userId": zod.string().nullish(),
   "userName": zod.string().nullish(),

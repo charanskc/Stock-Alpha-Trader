@@ -1,0 +1,7 @@
+[run]
+source = execution_service,analysis,backtest
+omit = */__main__.py
+
+[report]
+show_missing = True
+fail_under = 86

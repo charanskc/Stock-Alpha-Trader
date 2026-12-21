@@ -23,7 +23,7 @@ router.get("/performance", async (_req, res): Promise<void> => {
   const capital = parseFloat(capitalRows[0]?.currentAmount ?? "10000");
 
   const executedTrades = allTrades.filter((t) => t.status === "executed");
-  const executedWithPnl = executedTrades.filter((t) => t.pnl !== null);
+  const executedWithPnl = executedTrades.filter((t) => t.action === "sell" && t.pnl !== null);
 
   const winningTrades = executedWithPnl.filter((t) => parseFloat(t.pnl!) > 0).length;
   const losingTrades = executedWithPnl.filter((t) => parseFloat(t.pnl!) < 0).length;
