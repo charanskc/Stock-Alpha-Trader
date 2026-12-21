@@ -128,6 +128,8 @@ pnpm --filter @workspace/api-server test
 
 The reference strategy (RSI and ATR, long only) was tested with a **walk-forward** method: settings are chosen on the previous 250 trading days, then tested on the next 60 unseen days, repeatedly. Costs are 0.10% per trade plus 0.05% slippage. Data is daily candles from Yahoo Finance, 22 Dec 2022 to 18 Dec 2026, starting capital ₹1,00,000.
 
+![Backtest results](docs/images/backtest-results.png)
+
 | Stock | Strategy return | Buy and hold | Max drawdown | Trades | Win rate |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | INFY | −6.2% | −27.8% | 8.2% | 17 | 29% |
