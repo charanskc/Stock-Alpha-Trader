@@ -55,6 +55,7 @@ Changes preserve the existing application and reporting schema while removing br
 | --- | --- |
 | `README.md` | Project overview, screenshots, architecture, safety design, test and backtest results, free Docker startup |
 | `LICENSE` | MIT license |
+| `tools/backtest_study.py` | Reproducible 5-stock walk-forward study; writes `summary.json` and draws `docs/images/backtest-results.png` from computed results |
 | `docs/images/*.png` | Dashboard screenshots from a local paper-mode Docker run |
 | `.env.example` | Nonsecret configuration template with blank required secrets |
 | `.coveragerc` | 86% Python core coverage gate and explicit CLI exclusion |

@@ -144,7 +144,14 @@ The reference strategy (RSI and ATR, long only) was tested with a **walk-forward
 
 These results are why the system defaults to paper trading. A strategy should beat a simple benchmark after costs before real money is involved. The backtester exists to say "no" cheaply.
 
-The backtest uses the daily reference strategy, not the intraday AI strategy. To reproduce, export candles as CSV with columns `timestamp,open,high,low,close,volume` (timezone-aware timestamps), then run:
+The backtest uses the daily reference strategy, not the intraday AI strategy. The table and chart are produced by [`tools/backtest_study.py`](tools/backtest_study.py). It downloads the candles, runs the walk-forward backtest for each stock, then writes `summary.json` and redraws the chart from those results. Yahoo data is revised over time, so a fresh download can differ slightly.
+
+```sh
+pip install matplotlib
+python tools/backtest_study.py --data-dir reports/study
+```
+
+To backtest your own data, export candles as CSV with columns `timestamp,open,high,low,close,volume` (timezone-aware timestamps), then run:
 
 ```sh
 python -m backtest INFY.csv --walk-forward --train-bars 250 --test-bars 60 --output reports/infy
